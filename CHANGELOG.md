@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- Fixed: the app closed straight away when started from the release zip, because a resource file holding its screens was missing from the build.
+- Start-up problems now show an error message and are written to the log, instead of failing silently.
+
 ## 1.0.0
 
 The first release.
