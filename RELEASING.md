@@ -9,7 +9,7 @@ The code lives at https://github.com/lmaule/lhm-download-manager. The **CI** wor
 - [ ] Run the app on Windows and try it out: a big HTTP download, pause/resume, closing to the tray and reopening, a magnet link and a .torrent file.
 - [ ] Update `CHANGELOG.md`. Its text becomes the release notes.
 - [ ] Set `<Version>` in `Directory.Build.props`. The release workflow also stamps the version from the tag.
-- [ ] Screenshots (first release): take one in light mode and one in dark mode (Win+Shift+S), save them as `docs/screenshot-light.png` and `docs/screenshot-dark.png`, and remove the comment markers around the images in `README.md`.
+- [ ] If the UI changed, retake the screenshots in `docs/` (light and dark mode).
 
 ## Publish
 

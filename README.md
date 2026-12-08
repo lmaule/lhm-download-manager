@@ -6,12 +6,10 @@
 
 A fast, modern download manager for Windows 10 and 11, built with C# and WinUI 3.
 
-<!-- Screenshots: save them as docs/screenshot-light.png and docs/screenshot-dark.png, then remove this comment's markers.
 <p align="center">
   <img src="docs/screenshot-light.png" width="49%" alt="Download Manager in light mode" />
   <img src="docs/screenshot-dark.png" width="49%" alt="Download Manager in dark mode" />
 </p>
--->
 
 ## Features
 
