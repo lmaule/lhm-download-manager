@@ -1,5 +1,5 @@
 # Runs on every push and pull request:
-#  - the core tests on Linux (downloads, resume, torrents against a local seeder)
+#  - the core tests on Linux and Windows (downloads, resume, torrents against a local seeder)
 #  - a full build of the Windows app, to catch XAML/compile errors
 name: CI
 
@@ -11,8 +11,12 @@ on:
 
 jobs:
   test:
-    name: Core tests
-    runs-on: ubuntu-latest
+    name: Core tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
