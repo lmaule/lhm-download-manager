@@ -19,6 +19,9 @@
     <!-- Runs as a normal .exe (no MSIX install step) with the Windows App SDK bundled alongside. -->
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- Needed even when unpackaged: generates DownloadManager.pri, which holds the compiled XAML.
+         Without it the app closes immediately on start. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
   </PropertyGroup>
 
   <ItemGroup>

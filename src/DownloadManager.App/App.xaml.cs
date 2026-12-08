@@ -31,7 +31,6 @@ public partial class App : Application
             Log.Error("Unhandled UI exception", e.Exception);
             e.Handled = true;                     // keep running; the error is in the log
         };
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Fatal exception", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
             Log.Error("Unobserved task exception", e.Exception);

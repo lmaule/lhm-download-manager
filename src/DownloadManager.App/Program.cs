@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using DownloadManager.Core.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -17,6 +18,24 @@ public static class Program
     [STAThread]
     private static void Main()
     {
+        try
+        {
+            Run();
+        }
+        catch (Exception ex)
+        {
+            // Without this, a start-up failure just looks like "nothing happens".
+            Log.Error("The app failed to start", ex);
+            MessageBox(IntPtr.Zero,
+                $"Download Manager couldn't start.\n\n{ex.Message}\n\nDetails are in {Log.FilePath ?? App.DataFolder}",
+                "Download Manager", 0x10 /* MB_ICONERROR */);
+        }
+    }
+
+    private static void Run()
+    {
+        Log.Initialize(App.DataFolder);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Fatal exception", e.ExceptionObject as Exception);
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
@@ -33,10 +52,23 @@ public static class Program
         {
             SynchronizationContext.SetSynchronizationContext(
                 new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
-            _ = new App();
+            try
+            {
+                _ = new App();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("The app failed to start", ex);
+                MessageBox(IntPtr.Zero, $"Download Manager couldn't start.\n\n{ex.Message}\n\nDetails are in {Log.FilePath}",
+                    "Download Manager", 0x10);
+                Environment.Exit(1);
+            }
         });
     }
 
     [DllImport("user32.dll")]
     private static extern bool AllowSetForegroundWindow(uint processId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int MessageBox(IntPtr owner, string text, string caption, uint type);
 }
