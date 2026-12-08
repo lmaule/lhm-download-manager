@@ -29,7 +29,7 @@ public static class Program
             return;
         }
 
-        Application.Start(_ =>
+        Application.Start(callbackParams =>
         {
             SynchronizationContext.SetSynchronizationContext(
                 new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
