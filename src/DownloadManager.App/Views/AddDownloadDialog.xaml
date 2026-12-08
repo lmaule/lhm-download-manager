@@ -1,0 +1,34 @@
+<ContentDialog
+    x:Class="DownloadManager.App.Views.AddDownloadDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="New download"
+    PrimaryButtonText="Download"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    Style="{StaticResource DefaultContentDialogStyle}"
+    PrimaryButtonClick="OnDownloadClick">
+
+    <StackPanel Width="480" Spacing="14">
+        <TextBox x:Name="LinksBox"
+                 Header="Links"
+                 PlaceholderText="Paste http(s) or magnet links, one per line"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 MinHeight="96" />
+
+        <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Click="OnChooseTorrentClick">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="14" Glyph="&#xE8E5;" />
+                    <TextBlock Text="Choose .torrent files…" />
+                </StackPanel>
+            </Button>
+            <TextBlock x:Name="TorrentsText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" MaxWidth="260" />
+        </StackPanel>
+
+        <ComboBox x:Name="CategoryBox" Header="Category" HorizontalAlignment="Stretch" />
+
+        <InfoBar x:Name="ErrorBar" Severity="Error" IsClosable="False" />
+    </StackPanel>
+</ContentDialog>
