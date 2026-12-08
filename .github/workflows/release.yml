@@ -1,13 +1,21 @@
 # Push a tag like "v1.0.0" to publish a release:
 #   git tag v1.0.0
 #   git push origin v1.0.0
-# This runs the tests, builds self-contained x64 and ARM64 zips, and attaches
-# them to a new GitHub release with notes generated from the commits.
+# This runs the tests, builds self-contained x64 and ARM64 zips, and attaches them
+# to the GitHub release for that tag. If you've already made the release on
+# github.com, the zips are added to it; otherwise a release is created.
+#
+# To (re)build the zips for an existing tag, use Actions › Release › Run workflow.
 name: Release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build, e.g. v1.0.0'
+        required: true
 
 permissions:
   contents: write
@@ -17,6 +25,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -27,7 +37,7 @@ jobs:
       - name: Publish x64 and ARM64
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
+          $version = "${{ inputs.tag || github.ref_name }}".TrimStart('v')
           foreach ($platform in 'x64', 'ARM64') {
             $rid = "win-$($platform.ToLower())"
             dotnet publish src/DownloadManager.App --configuration Release -p:Platform=$platform -r $rid --self-contained `
@@ -36,11 +46,14 @@ jobs:
             Compress-Archive -Path "publish/$rid/*" -DestinationPath "DownloadManager-$version-$rid.zip"
           }
 
-      - name: Create GitHub release
+      - name: Attach zips to the GitHub release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          gh release create "${{ github.ref_name }}" DownloadManager-*.zip \
-            --title "Download Manager ${{ github.ref_name }}" \
-            --notes-file CHANGELOG.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" DownloadManager-*.zip --clobber
+          else
+            gh release create "$TAG" DownloadManager-*.zip --title "Download Manager $TAG" --notes-file CHANGELOG.md
+          fi
