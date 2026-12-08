@@ -4,6 +4,7 @@ using DownloadManager.App.Helpers;
 using DownloadManager.App.Services;
 using DownloadManager.Core.Diagnostics;
 using DownloadManager.Core.Models;
+using DownloadManager.Core.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -16,7 +17,14 @@ public sealed partial class SettingsPage : Page
 {
     private static AppSettings Settings => App.Downloads.Settings;
 
-    public SettingsPage() => InitializeComponent();
+    /// <summary>Each category's name when the page opened, to spot renames on save.</summary>
+    private readonly Dictionary<Category, string> _originalNames;
+
+    public SettingsPage()
+    {
+        InitializeComponent();
+        _originalNames = Categories.ToDictionary(c => c, c => c.Name);
+    }
 
     public ObservableCollection<Category> Categories { get; } = new(Settings.Categories);
 
@@ -40,17 +48,48 @@ public sealed partial class SettingsPage : Page
     /// <summary>Copies the page's values into the settings and saves them.</summary>
     public void Save()
     {
-        if (!string.IsNullOrWhiteSpace(FolderBox.Text)) Settings.DownloadFolder = FolderBox.Text.Trim();
+        var folder = FolderBox.Text.Trim();
+        if (folder != Settings.DownloadFolder)
+        {
+            if (FolderCheck.Problem(folder) is { } problem) Log.Warn($"Kept the old download folder; \"{folder}\" was rejected: {problem}");
+            else Settings.DownloadFolder = folder;
+        }
         Settings.UseCategoryFolders = CategoryFoldersSwitch.IsOn;
         Settings.CloseToTray = CloseToTraySwitch.IsOn;
         Settings.NotifyWhenFinished = NotifySwitch.IsOn;
         Settings.MaxConcurrentDownloads = ValueOr(ConcurrentBox, Settings.MaxConcurrentDownloads);
         Settings.ConnectionsPerDownload = ValueOr(ConnectionsBox, Settings.ConnectionsPerDownload);
-        Settings.Categories = Categories.Where(c => !string.IsNullOrWhiteSpace(c.Name) && c.Name != Category.Other).ToList();
-
-        App.Downloads.SaveSettings();
+        SaveCategories();
         Format.ResetCategoryBrushes();
         App.MainWindow.BuildCategoryItems();
+    }
+
+    /// <summary>Saves the category list; downloads follow renamed categories and move to Other from deleted ones.</summary>
+    private void SaveCategories()
+    {
+        foreach (var category in Categories) category.Name = category.Name.Trim();
+        var kept = Categories
+            .Where(c => c.Name.Length > 0 && !c.Name.Equals(Category.Other, StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var renamed = kept
+            .Where(c => _originalNames.TryGetValue(c, out var before) && before != c.Name)
+            .GroupBy(c => _originalNames[c])
+            .ToDictionary(g => g.Key, g => g.First().Name);
+
+        App.Downloads.UpdateCategories(kept, renamed);
+        foreach (var category in kept) _originalNames[category] = category.Name;   // in case Save runs twice
+    }
+
+    private void OnFolderBoxLostFocus(object sender, RoutedEventArgs e) => CheckFolder();
+
+    /// <summary>Shows why the typed folder can't be used, straight away rather than on save.</summary>
+    private void CheckFolder()
+    {
+        var problem = FolderCheck.Problem(FolderBox.Text);
+        FolderProblem.Message = problem ?? "";
+        FolderProblem.IsOpen = problem is not null;
     }
 
     private void OnThemeChanged(object sender, SelectionChangedEventArgs e)
@@ -81,7 +120,9 @@ public sealed partial class SettingsPage : Page
     private async void OnBrowseFolderClick(object sender, RoutedEventArgs e)
     {
         var picked = await new FolderPicker(App.MainWindow.AppWindow.Id).PickSingleFolderAsync();
-        if (picked is not null) FolderBox.Text = picked.Path;
+        if (picked is null) return;
+        FolderBox.Text = picked.Path;
+        CheckFolder();
     }
 
     private void OnAddCategoryClick(object sender, RoutedEventArgs e) =>

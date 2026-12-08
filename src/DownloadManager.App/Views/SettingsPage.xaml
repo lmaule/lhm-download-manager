@@ -24,9 +24,11 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="FolderBox" Header="Save downloads to" />
+                    <TextBox x:Name="FolderBox" Header="Save downloads to" LostFocus="OnFolderBoxLostFocus" />
                     <Button Grid.Column="1" VerticalAlignment="Bottom" Content="Browse…" Click="OnBrowseFolderClick" />
                 </Grid>
+                <InfoBar x:Name="FolderProblem" Severity="Error" IsClosable="False"
+                         Title="This folder can't be used" />
                 <ToggleSwitch x:Name="CategoryFoldersSwitch" Header="Sort into a folder per category (Downloads\Video, Downloads\Music…)" />
                 <StackPanel Orientation="Horizontal" Spacing="16">
                     <NumberBox x:Name="ConcurrentBox" Header="Downloads at once" Minimum="1" Maximum="10" SpinButtonPlacementMode="Inline" Width="200" />

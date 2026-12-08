@@ -162,6 +162,29 @@ public sealed class DownloadService : IAsyncDisposable
         SaveDownloads();
     }
 
+    /// <summary>
+    /// Replaces the category list. Downloads in a renamed category follow the new name, and
+    /// downloads in a deleted category move to Other, so nothing disappears from the sidebar.
+    /// Files stay where they are on disk.
+    /// </summary>
+    /// <param name="renamed">Old name → new name, for categories the user renamed.</param>
+    public void UpdateCategories(List<Category> categories, IReadOnlyDictionary<string, string> renamed)
+    {
+        Settings.Categories = categories;
+        var known = categories.Select(c => c.Name).Append(Category.Other).ToHashSet();
+
+        lock (_itemsLock)
+        {
+            foreach (var item in Items)
+            {
+                if (renamed.TryGetValue(item.Category, out var newName)) item.Category = newName;
+                else if (!known.Contains(item.Category)) item.Category = Category.Other;
+            }
+        }
+        SaveSettings();
+        SaveDownloads();
+    }
+
     public void SaveSettings()
     {
         _store.SaveSettings(Settings);

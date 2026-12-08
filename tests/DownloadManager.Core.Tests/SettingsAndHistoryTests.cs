@@ -1,4 +1,5 @@
 using DownloadManager.Core.Models;
+using DownloadManager.Core.Services;
 using DownloadManager.Core.Tests.Support;
 
 namespace DownloadManager.Core.Tests;
@@ -93,5 +94,58 @@ public class SettingsAndHistoryTests
         Assert.Equal(2, items.Count(i => i.Status == DownloadStatus.Downloading));
         Assert.Equal(3, items.Count(i => i.Status == DownloadStatus.Queued));
         app.Service.PauseAll();
+    }
+
+    [Fact]
+    public async Task Renaming_or_deleting_a_category_keeps_its_downloads_visible()
+    {
+        using var server = new TestServer
+        {
+            Files = { ["film.mp4"] = TestServer.RandomBytes(2000), ["song.mp3"] = TestServer.RandomBytes(2000) },
+        };
+        await using var app = new TestApp();
+        var film = app.Service.AddLink(server.Url("film.mp4"));
+        var song = app.Service.AddLink(server.Url("song.mp3"));
+        await TestApp.WaitUntilDoneAsync(film);
+        await TestApp.WaitUntilDoneAsync(song);
+        var filmPath = film.FilePath;
+
+        // Rename "Video" to "Films" and delete "Music".
+        var categories = app.Service.Settings.Categories.Where(c => c.Name != "Music").ToList();
+        categories.Single(c => c.Name == "Video").Name = "Films";
+        app.Service.UpdateCategories(categories, new Dictionary<string, string> { ["Video"] = "Films" });
+
+        Assert.Equal("Films", film.Category);
+        Assert.Equal("Other", song.Category);
+        Assert.Equal(filmPath, film.FilePath);                       // files aren't moved
+
+        await app.RestartAsync();
+        Assert.Contains(app.Service.Items, i => i.Category == "Films");
+        Assert.Contains(app.Service.Settings.Categories, c => c.Name == "Films");
+    }
+
+    [Fact]
+    public void A_writable_folder_passes_the_folder_check()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "dm-folder-check", Guid.NewGuid().ToString("N"));
+        Assert.Null(FolderCheck.Problem(folder));                      // created if missing
+        Assert.True(Directory.Exists(folder));
+        Assert.Empty(Directory.GetFiles(folder));                     // the test file is cleaned up
+        Directory.Delete(folder);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Downloads")]
+    [InlineData("relative\\folder")]
+    public void Empty_or_relative_folders_are_rejected(string folder) =>
+        Assert.NotNull(FolderCheck.Problem(folder));
+
+    [Fact]
+    public void A_folder_that_is_really_a_file_is_rejected()
+    {
+        var file = Path.GetTempFileName();
+        try { Assert.NotNull(FolderCheck.Problem(file)); }
+        finally { File.Delete(file); }
     }
 }

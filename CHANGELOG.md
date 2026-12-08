@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2
+
+- **Drag and drop:** drop web links, magnet links or .torrent files anywhere on the window to download them.
+- **Categories:** renaming a category in Settings keeps its downloads in it, and deleting one moves its downloads to Other, instead of them vanishing from the sidebar.
+- **Download folder:** Settings checks the folder straight away and explains the problem if it can't be used (for example no permission, or not a full path), instead of accepting it and failing later.
+- Updated the build workflows to the current GitHub Actions versions (Node.js 24).
+
 ## 1.0.1
 
 - Fixed: the app closed straight away when started from the release zip, because a resource file holding its screens was missing from the build.
