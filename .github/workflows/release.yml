@@ -1,7 +1,8 @@
 # Push a tag like "v1.0.0" to publish a release:
 #   git tag v1.0.0
 #   git push origin v1.0.0
-# This runs the tests, builds self-contained x64 and ARM64 zips, and attaches them
+# The code has already passed CI (tests run on every push and pull request), so this
+# just builds self-contained x64 and ARM64 zips and attaches them
 # to the GitHub release for that tag. If you've already made the release on
 # github.com, the zips are added to it; otherwise a release is created.
 #
@@ -30,9 +31,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-
-      - name: Test
-        run: dotnet test tests/DownloadManager.Core.Tests --configuration Release
 
       - name: Publish x64 and ARM64
         shell: pwsh
