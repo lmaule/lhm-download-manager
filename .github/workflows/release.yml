@@ -41,6 +41,8 @@ jobs:
             dotnet publish src/DownloadManager.App --configuration Release -p:Platform=$platform -r $rid --self-contained `
               -p:Version=$version -o "publish/$rid"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            # The app's own .pri file holds its screens; without it the app closes on start.
+            if (-not (Get-ChildItem "publish/$rid" -Include DownloadManager*.pri, resources.pri -Recurse)) { Write-Error "The app's .pri file is missing from the $rid build"; exit 1 }
             Compress-Archive -Path "publish/$rid/*" -DestinationPath "DownloadManager-$version-$rid.zip"
           }
 

@@ -35,3 +35,11 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Build (x64)
         run: dotnet build src/DownloadManager.App --configuration Release -p:Platform=x64
+
+      - name: Check the compiled XAML was included
+        shell: pwsh
+        run: |
+          # The app's own .pri file holds its screens; without it the app closes on start.
+          $pri = Get-ChildItem -Recurse -Include DownloadManager*.pri, resources.pri -Path src/DownloadManager.App/bin | Select-Object -First 1
+          if (-not $pri) { Write-Error "The app's .pri file is missing from src/DownloadManager.App/bin"; exit 1 }
+          Write-Host "Found $($pri.FullName)"

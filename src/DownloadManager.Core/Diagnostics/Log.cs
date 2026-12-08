@@ -17,8 +17,10 @@ public static class Log
 
     public static void Initialize(string folder)
     {
+        var path = Path.Combine(folder, "log.txt");
+        if (_path == path) return;                   // already logging there
         Directory.CreateDirectory(folder);
-        _path = Path.Combine(folder, "log.txt");
+        _path = path;
         Info($"--- Started {typeof(Log).Assembly.GetName().Version} on {Environment.OSVersion} ---");
     }
 
