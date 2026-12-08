@@ -8,6 +8,8 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
 
 namespace DownloadManager.App;
 
@@ -92,6 +94,50 @@ public sealed partial class MainWindow : Window
 
         App.DownloadsView.ShowFilter(filter);
         if (ContentFrame.Content is not DownloadsPage) ContentFrame.Navigate(typeof(DownloadsPage));
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        var data = e.DataView;
+        if (!data.Contains(StandardDataFormats.StorageItems) && !data.Contains(StandardDataFormats.Text)
+            && !data.Contains(StandardDataFormats.WebLink)) return;
+
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        e.DragUIOverride.Caption = "Add to downloads";
+    }
+
+    /// <summary>Adds dropped .torrent files and links (from a browser's address bar or a text selection).</summary>
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        var deferral = e.GetDeferral();
+        try
+        {
+            var data = e.DataView;
+            var values = new List<string>();
+            if (data.Contains(StandardDataFormats.StorageItems))
+                values.AddRange((await data.GetStorageItemsAsync()).OfType<StorageFile>().Select(f => f.Path));
+            if (data.Contains(StandardDataFormats.WebLink))
+                values.Add((await data.GetWebLinkAsync()).OriginalString);
+            else if (data.Contains(StandardDataFormats.Text))
+                values.AddRange((await data.GetTextAsync()).Split(['\r', '\n', ' '], StringSplitOptions.RemoveEmptyEntries));
+
+            if (ActivationHandler.AddAll(values) == 0 && values.Count > 0)
+                await new ContentDialog
+                {
+                    XamlRoot = Content.XamlRoot,
+                    Title = "Nothing to download",
+                    Content = "Drop a web link, a magnet link or a .torrent file.",
+                    CloseButtonText = "OK",
+                }.ShowAsync();
+        }
+        catch (Exception ex)
+        {
+            Core.Diagnostics.Log.Warn("Couldn't read what was dropped", ex);
+        }
+        finally
+        {
+            deferral.Complete();
+        }
     }
 
     private void OnSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) =>

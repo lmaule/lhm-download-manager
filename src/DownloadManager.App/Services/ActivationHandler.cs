@@ -34,9 +34,13 @@ public static partial class ActivationHandler
         if (bringToFront) App.MainWindow.ShowAndActivate();
     }
 
-    /// <summary>Adds every magnet/web link and .torrent file in the list; ignores anything else.</summary>
-    private static void AddAll(IEnumerable<string> values)
+    /// <summary>
+    /// Adds every magnet/web link and .torrent file in the list and ignores anything else.
+    /// Used for launch arguments and for things dropped on the window. Returns how many were added.
+    /// </summary>
+    public static int AddAll(IEnumerable<string> values)
     {
+        var added = 0;
         foreach (var value in values.Select(v => v.Trim()).Where(v => v.Length > 0))
         {
             try
@@ -47,12 +51,16 @@ public static partial class ActivationHandler
                          || value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                          || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                     App.Downloads.AddLink(value);
+                else
+                    continue;
+                added++;
             }
             catch (Exception ex)
             {
-                Log.Warn($"Couldn't add \"{value}\" from launch arguments", ex);
+                Log.Warn($"Couldn't add \"{value}\"", ex);
             }
         }
+        return added;
     }
 
     private static IEnumerable<string> SplitCommandLine(string? commandLine) =>
