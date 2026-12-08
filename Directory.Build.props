@@ -1,0 +1,11 @@
+<Project>
+  <!-- Shared by every project. Bump Version for each release (the release workflow reads the git tag instead). -->
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <Product>Download Manager</Product>
+    <Authors>Liam Maule</Authors>
+    <Copyright>Copyright © 2026 Liam Maule</Copyright>
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>
