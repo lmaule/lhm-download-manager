@@ -27,9 +27,8 @@ public sealed partial class DownloadsViewModel : ObservableObject
     public DownloadsViewModel(DownloadService service)
     {
         _service = service;
-        Title = DownloadFilter.All.Title;
-        Summary = SpeedText = "";
-        SearchText = "";
+        _title = DownloadFilter.All.Title;
+        _summary = _speedText = _searchText = "";
         _service.Items.CollectionChanged += OnItemsChanged;
         foreach (var item in _service.Items) item.PropertyChanged += OnItemChanged;
 
@@ -43,12 +42,13 @@ public sealed partial class DownloadsViewModel : ObservableObject
 
     public ObservableCollection<DownloadItem> Visible { get; } = [];
 
-    [ObservableProperty] public partial string Title { get; set; }
-    [ObservableProperty] public partial string Summary { get; set; }
-    [ObservableProperty] public partial string SpeedText { get; set; }
-    [ObservableProperty] public partial bool IsHistory { get; set; }
-    [ObservableProperty] public partial bool IsEmpty { get; set; }
-    [ObservableProperty] public partial string SearchText { get; set; }
+    // [ObservableProperty] generates the public property (Title, Summary, …) for each field.
+    [ObservableProperty] private string _title;
+    [ObservableProperty] private string _summary;
+    [ObservableProperty] private string _speedText;
+    [ObservableProperty] private bool _isHistory;
+    [ObservableProperty] private bool _isEmpty;
+    [ObservableProperty] private string _searchText;
 
     partial void OnSearchTextChanged(string value) => Refresh();
 

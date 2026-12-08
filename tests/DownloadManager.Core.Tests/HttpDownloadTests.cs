@@ -199,10 +199,10 @@ public class HttpDownloadTests
     }
 
     [Theory]
-    [InlineData(100, 8, 1)]                        // tiny file: one part
-    [InlineData(3 * 1024 * 1024, 8, 3)]            // never smaller than 1 MB per part
+    [InlineData(100L, 8, 1)]                        // tiny file: one part
+    [InlineData(3L * 1024 * 1024, 8, 3)]            // never smaller than 1 MB per part
     [InlineData(100L * 1024 * 1024, 8, 8)]
-    [InlineData(-1, 8, 1)]                          // unknown size: one stream
+    [InlineData(-1L, 8, 1)]                         // unknown size: one stream
     public void Files_are_split_into_sensible_parts(long size, int connections, int expectedParts)
     {
         var parts = HttpDownloadEngine.PlanSegments(size, connections);
