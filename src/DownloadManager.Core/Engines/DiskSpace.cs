@@ -5,9 +5,12 @@ public sealed class NotEnoughSpaceException(string message) : IOException(messag
 
 internal static class DiskSpace
 {
-    /// <summary>Free bytes on the drive holding a folder. Replaceable so tests can fake a full disk.</summary>
-    internal static Func<string, long> FreeBytes { get; set; } =
+    /// <summary>Asks Windows how many bytes are free on the drive holding a folder.</summary>
+    internal static readonly Func<string, long> RealFreeBytes =
         folder => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace;
+
+    /// <summary>Replaceable so tests can fake a full disk; reset it to <see cref="RealFreeBytes"/> afterwards.</summary>
+    internal static Func<string, long> FreeBytes { get; set; } = RealFreeBytes;
 
     /// <summary>Throws a friendly error if <paramref name="bytesNeeded"/> more bytes won't fit.</summary>
     public static void EnsureAvailable(string folder, long bytesNeeded)

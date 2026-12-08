@@ -11,6 +11,7 @@ public sealed class TestApp : IAsyncDisposable
 {
     public TestApp(string? dataFolder = null)
     {
+        DiskSpace.FreeBytes = DiskSpace.RealFreeBytes;       // undo any fake from an earlier test
         DataFolder = dataFolder ?? Path.Combine(Path.GetTempPath(), "dm-tests", Guid.NewGuid().ToString("N"));
         Service = Open();
         HttpDownloadEngine.RetryDelay = TimeSpan.FromMilliseconds(50);
@@ -50,11 +51,9 @@ public sealed class TestApp : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Service.DisposeAsync();
-        DiskSpace.FreeBytes = DefaultFreeBytes;
+        DiskSpace.FreeBytes = DiskSpace.RealFreeBytes;
         try { Directory.Delete(DataFolder, recursive: true); } catch (IOException) { }
     }
-
-    private static readonly Func<string, long> DefaultFreeBytes = DiskSpace.FreeBytes;
 
     private DownloadService Open()
     {
