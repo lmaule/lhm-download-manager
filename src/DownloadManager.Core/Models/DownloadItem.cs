@@ -34,6 +34,9 @@ public sealed class DownloadItem : ObservableModel
     /// <summary>False when the user picked a category by hand, so we never override it.</summary>
     public bool AutoCategory { get; init; } = true;
 
+    /// <summary>True when the user chose where to save this download, so category folders don't apply.</summary>
+    public bool CustomFolder { get; init; }
+
     public DateTime AddedAt { get; init; } = DateTime.Now;
 
     /// <summary>HTTP only: true when the server accepts byte ranges (multipart + resume).</summary>
