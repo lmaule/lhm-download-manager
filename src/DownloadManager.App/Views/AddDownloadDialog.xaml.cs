@@ -13,10 +13,10 @@ public sealed partial class AddDownloadDialog : ContentDialog
     private readonly List<string> _torrentFiles = [];
 
     /// <summary>A .torrent with several files, added once the user has chosen which files they want.</summary>
-    public sealed record PendingTorrent(string Path, string? Category, string? SaveFolder);
+    internal sealed record PendingTorrent(string Path, string? Category, string? SaveFolder);
 
     /// <summary>Multi-file torrents to show the file picker for after this dialog closes (only one dialog can be open at a time).</summary>
-    public List<PendingTorrent> TorrentsToChoose { get; } = [];
+    internal List<PendingTorrent> TorrentsToChoose { get; } = [];
 
     public AddDownloadDialog()
     {
