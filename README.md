@@ -16,10 +16,12 @@ A fast, modern download manager for Windows 10 and 11, built with C# and WinUI 3
 - **Faster downloads.** Splits each file into up to 32 parts (8 by default) and fetches them in parallel.
 - **Resume anything.** Pause, close the app, lose your connection or reboot, and it carries on where it stopped. Dropped connections retry on their own.
 - **Fix expired links.** Right-click and choose **Change link…** to continue with a fresh link. The app checks it's the same file before carrying on.
-- **Torrents and magnet links.** DHT, peer exchange and encryption are built in. Torrents stop when they finish; they don't seed.
+- **Torrents and magnet links.** DHT, peer exchange and encryption are built in. You can choose which files inside a torrent to download. Torrents stop when they finish; they don't seed.
+- **Speed limits.** Set one for everything, or for single downloads. You can switch it on or off from the tray.
 - **Categories.** Video, music, documents and so on are sorted into their own folders. You can edit the categories.
 - **History** of finished and failed downloads, with search.
-- **Stays out of the way.** It keeps running in the notification area, shows a notification when a download is done, and can open magnet links and .torrent files for you.
+- **Stays out of the way.** It keeps running in the notification area, shows a notification when a download is done, can open magnet links and .torrent files for you, and can offer to download links you copy.
+- **Keeps itself current.** It tells you when a new version is out.
 - **Light, dark or system theme**, with the Windows 11 Mica background.
 
 ## Install
@@ -114,7 +116,7 @@ Please [open an issue](https://github.com/lmaule/lhm-download-manager/issues) an
 
 ## Roadmap
 
-Speed limits, a scheduler, browser integration, choosing which files to download inside a torrent, checksum checks, and code signing.
+A scheduler, recent save folders, checksum checks, a browser extension, and code signing.
 
 ## Licence
 

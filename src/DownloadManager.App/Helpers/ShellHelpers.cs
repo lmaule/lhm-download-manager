@@ -6,9 +6,10 @@ namespace DownloadManager.App.Helpers;
 /// <summary>Opening files and folders with Windows Explorer.</summary>
 public static class ShellHelpers
 {
+    /// <summary>Opens a file, a folder, or a web page (https://…) in the default browser.</summary>
     public static void Open(string path)
     {
-        if (File.Exists(path) || Directory.Exists(path))
+        if (File.Exists(path) || Directory.Exists(path) || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }
 

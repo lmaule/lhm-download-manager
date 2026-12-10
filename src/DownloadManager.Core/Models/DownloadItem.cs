@@ -21,6 +21,7 @@ public sealed class DownloadItem : ObservableModel
     private DateTime? _completedAt;
     private string? _error;
     private List<DownloadSegment> _segments = [];
+    private long _speedLimit;
 
     public Guid Id { get; init; } = Guid.NewGuid();
     public DownloadKind Kind { get; init; }
@@ -41,6 +42,12 @@ public sealed class DownloadItem : ObservableModel
 
     /// <summary>HTTP only: true when the server accepts byte ranges (multipart + resume).</summary>
     public bool SupportsRanges { get; set; }
+
+    /// <summary>This download's own speed limit in bytes per second (0 = none). The overall limit still applies.</summary>
+    public long SpeedLimit { get => _speedLimit; set => Set(ref _speedLimit, value); }
+
+    /// <summary>Torrents only: files inside the torrent the user chose not to download (paths within the torrent).</summary>
+    public List<string> SkippedFiles { get; set; } = [];
 
     /// <summary>HTTP only: the parts being fetched in parallel. Replaced (not edited) when planned.</summary>
     public List<DownloadSegment> Segments { get => _segments; set => Set(ref _segments, value); }

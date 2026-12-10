@@ -24,6 +24,26 @@ public sealed class AppSettings
     /// <summary>Whether the user asked Windows to open magnet links and .torrent files with this app.</summary>
     public bool OpenTorrentLinks { get; set; }
 
+    /// <summary>Whether the overall speed limit is on (it can be switched from the tray menu).</summary>
+    public bool SpeedLimitEnabled { get; set; }
+
+    /// <summary>The overall speed limit in MB/s, shared by every download, when enabled.</summary>
+    public double SpeedLimitMBps { get; set; } = 5;
+
+    /// <summary>Offer to download magnet links and links to files that the user copies.</summary>
+    public bool WatchClipboard { get; set; }
+
+    /// <summary>Look for a newer release on GitHub when the app starts.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>A release the user chose to skip, e.g. "v1.3.0". Its update notice isn't shown again.</summary>
+    public string? SkippedVersion { get; set; }
+
+    /// <summary>The overall limit in bytes per second, or 0 when there's no limit.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public long SpeedLimitBytesPerSecond =>
+        SpeedLimitEnabled && SpeedLimitMBps > 0 ? (long)(SpeedLimitMBps * 1024 * 1024) : 0;
+
     public List<Category> Categories { get; set; } = Category.Defaults();
 
     public string CategoryFor(string fileName) =>

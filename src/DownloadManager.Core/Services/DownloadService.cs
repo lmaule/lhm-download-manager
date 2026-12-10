@@ -21,6 +21,7 @@ public sealed class DownloadService : IAsyncDisposable
     private readonly Dictionary<Guid, (CancellationTokenSource Cancel, Task Task)> _running = [];
     private readonly Lock _itemsLock = new();
     private readonly Timer _autoSave;
+    private readonly Timer _speedLimits;
     private bool _shuttingDown;
 
     public DownloadService(string dataFolder)
@@ -36,6 +37,7 @@ public sealed class DownloadService : IAsyncDisposable
             item.Status = DownloadStatus.Queued;
 
         _autoSave = new Timer(_ => { if (_running.Count > 0) SaveDownloads(); }, null, AutoSaveInterval, AutoSaveInterval);
+        _speedLimits = new Timer(_ => ApplySpeedLimits(), null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
     }
 
     /// <summary>All downloads, newest first. Finished ones are the history.</summary>
@@ -73,11 +75,43 @@ public sealed class DownloadService : IAsyncDisposable
         return Enqueue(item);
     }
 
-    public DownloadItem AddTorrentFile(string path, string? category = null, string? saveFolder = null)
+    /// <param name="skippedFiles">Files inside the torrent not to download (paths as listed by <see cref="ReadTorrentFiles"/>).</param>
+    public DownloadItem AddTorrentFile(string path, string? category = null, string? saveFolder = null, IEnumerable<string>? skippedFiles = null)
     {
         var item = NewItem(DownloadKind.Torrent, path, Path.GetFileNameWithoutExtension(path), category, saveFolder);
         item.TorrentFile = _torrents.ImportTorrentFile(path, item.Id);
+        item.SkippedFiles = skippedFiles?.ToList() ?? [];
         return Enqueue(item);
+    }
+
+    /// <summary>The files inside a .torrent file, e.g. to let the user choose before adding it.</summary>
+    public static IReadOnlyList<TorrentFileInfo> ReadTorrentFiles(string torrentPath) => TorrentDownloadEngine.ReadFiles(torrentPath);
+
+    /// <summary>The files inside a torrent download, or null while a magnet link's file list is still being fetched.</summary>
+    public static IReadOnlyList<TorrentFileInfo>? GetTorrentFiles(DownloadItem item) =>
+        item.Kind == DownloadKind.Torrent ? TorrentDownloadEngine.FilesOf(item) : null;
+
+    /// <summary>Changes which files of a torrent are downloaded. Takes effect straight away, even mid-download.</summary>
+    public async Task ChooseTorrentFilesAsync(DownloadItem item, IEnumerable<string> skippedFiles)
+    {
+        if (item.Kind != DownloadKind.Torrent) throw new InvalidOperationException("Only torrents have files to choose.");
+        if (item.Status == DownloadStatus.Completed) throw new InvalidOperationException("This torrent has already finished.");
+        var files = GetTorrentFiles(item) ?? throw new InvalidOperationException("The torrent's file list hasn't arrived yet. Try again in a moment.");
+
+        var skipped = skippedFiles.Intersect(files.Select(f => f.Path)).ToList();
+        if (skipped.Count == files.Count) throw new ArgumentException("Choose at least one file to download.");
+
+        item.SkippedFiles = skipped;
+        await _torrents.ApplyFileChoiceAsync(item);
+        Log.Info($"{item.FileName}: downloading {files.Count - skipped.Count} of {files.Count} files");
+        SaveDownloads();
+    }
+
+    /// <summary>Sets one download's own speed limit in bytes per second (0 = none). Applies straight away.</summary>
+    public void SetSpeedLimit(DownloadItem item, long bytesPerSecond)
+    {
+        item.SpeedLimit = Math.Max(0, bytesPerSecond);
+        SaveDownloads();
     }
 
     public void Pause(DownloadItem item)
@@ -190,6 +224,7 @@ public sealed class DownloadService : IAsyncDisposable
     public void SaveSettings()
     {
         _store.SaveSettings(Settings);
+        ApplySpeedLimits();
         StartQueued();                                 // the concurrency limit may have changed
     }
 
@@ -197,6 +232,7 @@ public sealed class DownloadService : IAsyncDisposable
     {
         _shuttingDown = true;
         await _autoSave.DisposeAsync();
+        await _speedLimits.DisposeAsync();
         var runs = _running.Values.ToList();
         foreach (var run in runs) run.Cancel.Cancel();
         await Task.WhenAll(runs.Select(r => r.Task));
@@ -273,6 +309,23 @@ public sealed class DownloadService : IAsyncDisposable
         if (item.Status is DownloadStatus.Completed or DownloadStatus.Failed) DownloadFinished?.Invoke(this, item);
         SaveDownloads();
         StartQueued();
+    }
+
+    /// <summary>
+    /// Shares the overall speed limit between web downloads and torrents: whichever are
+    /// running get it all, and if both are running they get half each. Runs every second.
+    /// </summary>
+    private void ApplySpeedLimits()
+    {
+        var limit = Settings.SpeedLimitBytesPerSecond;
+        DownloadItem[] running;
+        lock (_itemsLock) running = Items.Where(i => i.Status == DownloadStatus.Downloading).ToArray();
+        var web = running.Any(i => i.Kind == DownloadKind.Http);
+        var torrents = running.Any(i => i.Kind == DownloadKind.Torrent);
+        var share = web && torrents ? limit / 2 : limit;
+
+        _http.OverallLimit = share;
+        _torrents.OverallLimit = share;
     }
 
     private IDownloadEngine EngineFor(DownloadItem item) => item.Kind == DownloadKind.Torrent ? _torrents : _http;

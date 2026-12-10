@@ -11,7 +11,11 @@ public static class Notifier
 {
     private const string ActionKey = "action";
     private const string IdKey = "id";
+    private const string OfferKey = "offer";
     private static bool _registered;
+
+    /// <summary>Links offered by the clipboard watcher, by offer id (links can be too long for a notification's arguments).</summary>
+    private static readonly Dictionary<string, string> Offers = [];
 
     public static void Initialize()
     {
@@ -52,6 +56,25 @@ public static class Notifier
         Show(builder);
     }
 
+    /// <summary>"Download this?" for a link the user just copied.</summary>
+    public static void OfferDownload(string link)
+    {
+        if (!_registered) return;
+        var offer = Guid.NewGuid().ToString("N");
+        Offers[offer] = link;
+
+        var label = link.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase)
+            ? "Magnet link" + (System.Web.HttpUtility.ParseQueryString(link[(link.IndexOf('?') + 1)..])["dn"] is { } name ? $": {name}" : "")
+            : Uri.UnescapeDataString(Path.GetFileName(new Uri(link).AbsolutePath));
+
+        Show(new AppNotificationBuilder()
+            .AddArgument(ActionKey, "show")
+            .AddText("Download this?")
+            .AddText(label)
+            .AddButton(new AppNotificationButton("Download").AddArgument(ActionKey, "add").AddArgument(OfferKey, offer))
+            .AddButton(new AppNotificationButton("Not now").AddArgument(ActionKey, "dismiss")));
+    }
+
     /// <summary>A plain information notification, e.g. "still running in the tray".</summary>
     public static void ShowMessage(string title, string text)
     {
@@ -67,6 +90,12 @@ public static class Notifier
 
         switch (action)
         {
+            case "add" when arguments.TryGetValue(OfferKey, out var offer) && Offers.Remove(offer, out var link):
+                try { App.Downloads.AddLink(link); }
+                catch (Exception ex) { Log.Warn($"Couldn't add copied link {link}", ex); }
+                break;
+            case "dismiss":
+                break;
             case "open" when item is not null:
                 ShellHelpers.Open(item.FilePath);
                 break;

@@ -23,6 +23,7 @@ public sealed class HttpDownloadEngine : IDownloadEngine
 {
     private const long MinSegmentSize = 1024 * 1024;            // don't split below 1 MB per part
     private const int BufferSize = 128 * 1024;
+    private const int LimitedChunkSize = 16 * 1024;
     private const int MaxAttempts = 5;                           // per segment, before giving up
     private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ReportInterval = TimeSpan.FromMilliseconds(500);
@@ -31,6 +32,8 @@ public sealed class HttpDownloadEngine : IDownloadEngine
     internal static TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(2);
 
     private readonly HttpClient _http;
+    private readonly RateLimiter _overallLimit;
+    private long _overallLimitBytesPerSecond;
 
     public HttpDownloadEngine(HttpClient? http = null)
     {
@@ -44,6 +47,14 @@ public sealed class HttpDownloadEngine : IDownloadEngine
 
         if (_http.DefaultRequestHeaders.UserAgent.Count == 0)
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("DownloadManager/1.0");
+        _overallLimit = new RateLimiter(() => OverallLimit);
+    }
+
+    /// <summary>Speed cap in bytes per second shared by all web downloads (0 = none). Can change at any time.</summary>
+    public long OverallLimit
+    {
+        get => Interlocked.Read(ref _overallLimitBytesPerSecond);
+        set => Interlocked.Exchange(ref _overallLimitBytesPerSecond, value);
     }
 
     public DownloadKind Kind => DownloadKind.Http;
@@ -65,7 +76,8 @@ public sealed class HttpDownloadEngine : IDownloadEngine
             if (item.TotalBytes > 0 && RandomAccess.GetLength(file) != item.TotalBytes)
                 RandomAccess.SetLength(file, item.TotalBytes);  // reserve the space up front
 
-            await DownloadSegmentsAsync(item, file, ct);
+            var itemLimit = new RateLimiter(() => item.SpeedLimit);     // this download's own cap, if any
+            await DownloadSegmentsAsync(item, file, itemLimit, ct);
         }
 
         var finalPath = FileNames.MakeUnique(item.FilePath);
@@ -118,7 +130,7 @@ public sealed class HttpDownloadEngine : IDownloadEngine
             .ToList();
     }
 
-    private async Task DownloadSegmentsAsync(DownloadItem item, SafeFileHandle file, CancellationToken ct)
+    private async Task DownloadSegmentsAsync(DownloadItem item, SafeFileHandle file, RateLimiter itemLimit, CancellationToken ct)
     {
         // If one segment fails for good, stop the others too.
         using var stopAll = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -127,7 +139,7 @@ public sealed class HttpDownloadEngine : IDownloadEngine
 
         async Task Run(DownloadSegment segment)
         {
-            try { await DownloadSegmentAsync(item, segment, file, stopAll.Token); }
+            try { await DownloadSegmentAsync(item, segment, file, itemLimit, stopAll.Token); }
             catch { stopAll.Cancel(); throw; }
         }
 
@@ -150,8 +162,8 @@ public sealed class HttpDownloadEngine : IDownloadEngine
         }
     }
 
-    private Task DownloadSegmentAsync(DownloadItem item, DownloadSegment segment, SafeFileHandle file, CancellationToken ct) =>
-        WithRetriesAsync(() => TransferAsync(item, segment, file, ct), $"{item.FileName}, part from byte {segment.Start}", ct);
+    private Task DownloadSegmentAsync(DownloadItem item, DownloadSegment segment, SafeFileHandle file, RateLimiter itemLimit, CancellationToken ct) =>
+        WithRetriesAsync(() => TransferAsync(item, segment, file, itemLimit, ct), $"{item.FileName}, part from byte {segment.Start}", ct);
 
     /// <summary>Runs <paramref name="action"/>, retrying network hiccups with a growing pause (2 s, 4 s, 6 s…).</summary>
     private static async Task WithRetriesAsync(Func<Task> action, string what, CancellationToken ct)
@@ -175,7 +187,7 @@ public sealed class HttpDownloadEngine : IDownloadEngine
         || (ex is HttpRequestException http && (http.StatusCode is null || (int)http.StatusCode >= 500 || http.StatusCode == HttpStatusCode.TooManyRequests));
 
     /// <summary>Streams one segment's remaining bytes from the server into the file.</summary>
-    private async Task TransferAsync(DownloadItem item, DownloadSegment segment, SafeFileHandle file, CancellationToken ct)
+    private async Task TransferAsync(DownloadItem item, DownloadSegment segment, SafeFileHandle file, RateLimiter itemLimit, CancellationToken ct)
     {
         if (!item.SupportsRanges) segment.Downloaded = 0;   // no ranges: every attempt restarts
 
@@ -197,9 +209,13 @@ public sealed class HttpDownloadEngine : IDownloadEngine
         {
             while (!segment.IsComplete)
             {
-                var wanted = segment.End < 0 ? buffer.Length : (int)Math.Min(buffer.Length, segment.Length - segment.Downloaded);
+                var chunk = OverallLimit > 0 || item.SpeedLimit > 0 ? LimitedChunkSize : buffer.Length;   // small reads keep limited speeds smooth
+                var wanted = segment.End < 0 ? chunk : (int)Math.Min(chunk, segment.Length - segment.Downloaded);
                 var read = await ReadAsync(body, buffer.AsMemory(0, wanted), ct);
                 if (read == 0) break;
+
+                await _overallLimit.WaitAsync(read, ct);
+                await itemLimit.WaitAsync(read, ct);
 
                 await RandomAccess.WriteAsync(file, buffer.AsMemory(0, read), segment.NextOffset, ct);
                 segment.Advance(read);

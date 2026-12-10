@@ -14,38 +14,49 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Header: title, summary and commands -->
-        <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Bottom">
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{x:Bind ViewModel.Title, Mode=OneWay}" />
-                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}"
-                           Text="{x:Bind ViewModel.Summary, Mode=OneWay}" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Bottom">
-                <Button Style="{StaticResource AccentButtonStyle}" Click="OnAddClick">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="14" Glyph="&#xE710;" />
-                        <TextBlock Text="New download" />
-                    </StackPanel>
-                </Button>
-                <CommandBar DefaultLabelPosition="Right" Background="Transparent" IsOpen="False">
-                    <AppBarButton Command="{x:Bind ViewModel.ResumeAllCommand}" Label="Resume all">
-                        <AppBarButton.Icon><FontIcon Glyph="&#xE768;" /></AppBarButton.Icon>
-                    </AppBarButton>
-                    <AppBarButton Command="{x:Bind ViewModel.PauseAllCommand}" Label="Pause all">
-                        <AppBarButton.Icon><FontIcon Glyph="&#xE769;" /></AppBarButton.Icon>
-                    </AppBarButton>
-                    <AppBarButton Command="{x:Bind ViewModel.ClearHistoryCommand}" Label="Clear history"
-                                  Visibility="{x:Bind ViewModel.IsHistory, Mode=OneWay}">
-                        <AppBarButton.Icon><FontIcon Glyph="&#xE74D;" /></AppBarButton.Icon>
-                    </AppBarButton>
-                </CommandBar>
-            </StackPanel>
-        </Grid>
+        <StackPanel Spacing="12">
+            <!-- Header: title, summary and commands -->
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Bottom">
+                    <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{x:Bind ViewModel.Title, Mode=OneWay}" />
+                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}"
+                               Text="{x:Bind ViewModel.Summary, Mode=OneWay}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Bottom">
+                    <Button Style="{StaticResource AccentButtonStyle}" Click="OnAddClick">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontSize="14" Glyph="&#xE710;" />
+                            <TextBlock Text="New download" />
+                        </StackPanel>
+                    </Button>
+                    <CommandBar DefaultLabelPosition="Right" Background="Transparent" IsOpen="False">
+                        <AppBarButton Command="{x:Bind ViewModel.ResumeAllCommand}" Label="Resume all">
+                            <AppBarButton.Icon><FontIcon Glyph="&#xE768;" /></AppBarButton.Icon>
+                        </AppBarButton>
+                        <AppBarButton Command="{x:Bind ViewModel.PauseAllCommand}" Label="Pause all">
+                            <AppBarButton.Icon><FontIcon Glyph="&#xE769;" /></AppBarButton.Icon>
+                        </AppBarButton>
+                        <AppBarButton Command="{x:Bind ViewModel.ClearHistoryCommand}" Label="Clear history"
+                                      Visibility="{x:Bind ViewModel.IsHistory, Mode=OneWay}">
+                            <AppBarButton.Icon><FontIcon Glyph="&#xE74D;" /></AppBarButton.Icon>
+                        </AppBarButton>
+                    </CommandBar>
+                </StackPanel>
+            </Grid>
+
+            <!-- Shown when a newer release is out (checked on start-up, see Services/Updates.cs) -->
+            <InfoBar Severity="Informational" Title="Update available" IsClosable="True"
+                     IsOpen="{x:Bind ViewModel.HasUpdate, Mode=OneWay}" Message="{x:Bind ViewModel.UpdateMessage, Mode=OneWay}">
+                <InfoBar.ActionButton>
+                    <Button Content="Download" Command="{x:Bind ViewModel.DownloadUpdateCommand}" />
+                </InfoBar.ActionButton>
+                <HyperlinkButton Content="Skip this version" Command="{x:Bind ViewModel.SkipUpdateCommand}" />
+            </InfoBar>
+        </StackPanel>
 
         <!-- The list -->
         <ListView x:Name="List" Grid.Row="1" ItemsSource="{x:Bind ViewModel.Visible}" SelectionMode="Single"
@@ -75,6 +86,12 @@
                                 <MenuFlyoutItem Tag="{x:Bind}" Text="Show in folder" Click="OnOpenFolderClick" Icon="Folder" />
                                 <MenuFlyoutItem Tag="{x:Bind}" Text="Copy link" Click="OnCopyLinkClick" Icon="Copy" />
                                 <MenuFlyoutItem Tag="{x:Bind}" Text="Change link…" Click="OnChangeLinkClick" Icon="Link" />
+                                <MenuFlyoutItem Tag="{x:Bind}" Text="Speed limit…" Click="OnSpeedLimitClick">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xEC4A;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Tag="{x:Bind}" Text="Choose files…" Click="OnChooseFilesClick">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8FD;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
                                 <MenuFlyoutSeparator />
                                 <MenuFlyoutItem Tag="{x:Bind}" Text="Remove from list" Click="OnRemoveClick" Icon="Remove" />
                                 <MenuFlyoutItem Tag="{x:Bind}" Text="Remove and delete file" Click="OnDeleteClick" Icon="Delete" />

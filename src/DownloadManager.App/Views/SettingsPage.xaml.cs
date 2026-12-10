@@ -38,6 +38,10 @@ public sealed partial class SettingsPage : Page
         CloseToTraySwitch.IsOn = Settings.CloseToTray;
         NotifySwitch.IsOn = Settings.NotifyWhenFinished;
         TorrentLinksSwitch.IsOn = Settings.OpenTorrentLinks;
+        ClipboardSwitch.IsOn = Settings.WatchClipboard;
+        UpdatesSwitch.IsOn = Settings.CheckForUpdates;
+        SpeedLimitSwitch.IsOn = Settings.SpeedLimitEnabled;
+        SpeedLimitBox.Value = Settings.SpeedLimitMBps;
 
         var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
         VersionText.Text = $"Download Manager {version.Split('+')[0]}";
@@ -57,6 +61,10 @@ public sealed partial class SettingsPage : Page
         Settings.UseCategoryFolders = CategoryFoldersSwitch.IsOn;
         Settings.CloseToTray = CloseToTraySwitch.IsOn;
         Settings.NotifyWhenFinished = NotifySwitch.IsOn;
+        Settings.WatchClipboard = ClipboardSwitch.IsOn;
+        Settings.CheckForUpdates = UpdatesSwitch.IsOn;
+        Settings.SpeedLimitEnabled = SpeedLimitSwitch.IsOn;
+        if (!double.IsNaN(SpeedLimitBox.Value) && SpeedLimitBox.Value > 0) Settings.SpeedLimitMBps = SpeedLimitBox.Value;
         Settings.MaxConcurrentDownloads = ValueOr(ConcurrentBox, Settings.MaxConcurrentDownloads);
         Settings.ConnectionsPerDownload = ValueOr(ConnectionsBox, Settings.ConnectionsPerDownload);
         SaveCategories();
@@ -113,6 +121,32 @@ public sealed partial class SettingsPage : Page
             Log.Error("Changing magnet/.torrent registration failed", ex);
             TorrentLinksSwitch.IsOn = Settings.OpenTorrentLinks;
         }
+    }
+
+    private string? _updatePage;
+
+    private async void OnCheckForUpdatesClick(object sender, RoutedEventArgs e)
+    {
+        UpdateProgress.IsActive = true;
+        UpdateLink.Visibility = Visibility.Collapsed;
+        UpdateResult.Text = "Checking…";
+        var update = await Updates.CheckAsync();
+        UpdateProgress.IsActive = false;
+
+        if (update is null)
+        {
+            UpdateResult.Text = $"You have the latest version ({Updates.CurrentVersion}), or GitHub couldn't be reached.";
+            return;
+        }
+        UpdateResult.Text = $"Version {update.Version} is available.";
+        _updatePage = update.PageUrl;
+        UpdateLink.Visibility = Visibility.Visible;
+        App.DownloadsView.AvailableUpdate = update;
+    }
+
+    private void OnDownloadUpdateClick(object sender, RoutedEventArgs e)
+    {
+        if (_updatePage is not null) ShellHelpers.Open(_updatePage);
     }
 
     private void OnOpenLogFolderClick(object sender, RoutedEventArgs e) => ShellHelpers.OpenFolder(App.DataFolder);
