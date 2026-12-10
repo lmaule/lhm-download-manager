@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- **Choose where to save:** the New download dialog has a *Save to* box with **Browse…**. Leave it empty to use the category's folder as before, or pick any folder for that download. This works for web downloads, magnet links and .torrent files, and the app checks the folder before adding anything.
+
 ## 1.0.2
 
 - **Drag and drop:** drop web links, magnet links or .torrent files anywhere on the window to download them.

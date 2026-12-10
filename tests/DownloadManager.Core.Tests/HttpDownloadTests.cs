@@ -96,6 +96,25 @@ public class HttpDownloadTests
     }
 
     [Fact]
+    public async Task A_download_can_be_saved_to_a_folder_the_user_chose()
+    {
+        using var server = new TestServer { Files = { ["download"] = TestServer.RandomBytes(4096) }, DispositionFileName = "holiday.mp4" };
+        await using var app = new TestApp();
+        var chosen = Path.Combine(app.DataFolder, "My Films");
+
+        var item = app.Service.AddLink(server.Url("download"), saveFolder: chosen);
+        await TestApp.WaitUntilDoneAsync(item);
+
+        Assert.Equal(DownloadStatus.Completed, item.Status);
+        Assert.Equal("Video", item.Category);                                 // still categorised…
+        Assert.Equal(Path.Combine(chosen, "holiday.mp4"), item.FilePath);     // …but saved where asked
+        Assert.True(File.Exists(item.FilePath));
+
+        await app.RestartAsync();                                            // the choice is remembered
+        Assert.Equal(chosen, Assert.Single(app.Service.Items).Folder);
+    }
+
+    [Fact]
     public async Task A_name_clash_gets_a_numbered_file_name()
     {
         using var server = new TestServer { Files = { ["notes.txt"] = TestServer.RandomBytes(1000) } };

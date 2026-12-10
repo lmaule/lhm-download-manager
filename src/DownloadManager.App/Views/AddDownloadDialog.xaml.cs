@@ -1,4 +1,5 @@
 using DownloadManager.Core.Models;
+using DownloadManager.Core.Services;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.Storage.Pickers;
 using Windows.ApplicationModel.DataTransfer;
@@ -20,6 +21,11 @@ public sealed partial class AddDownloadDialog : ContentDialog
         CategoryBox.Items.Add(Category.Other);
         CategoryBox.SelectedIndex = 0;
 
+        var settings = App.Downloads.Settings;
+        SaveFolderBox.PlaceholderText = settings.UseCategoryFolders
+            ? $"Automatic: {Path.Combine(settings.DownloadFolder, "<category>")}"
+            : $"Automatic: {settings.DownloadFolder}";
+
         Opened += async (_, _) => await PasteLinkFromClipboardAsync();
     }
 
@@ -33,9 +39,26 @@ public sealed partial class AddDownloadDialog : ContentDialog
         TorrentsText.Text = string.Join(", ", _torrentFiles.Select(Path.GetFileName));
     }
 
+    private async void OnChooseFolderClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    {
+        var picked = await new FolderPicker(App.MainWindow.AppWindow.Id).PickSingleFolderAsync();
+        if (picked is not null) SaveFolderBox.Text = picked.Path;
+    }
+
     private void OnDownloadClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         var category = CategoryBox.SelectedItem as string is { } chosen && chosen != AutoCategory ? chosen : null;
+
+        // Check a chosen folder before adding anything, so nothing is added to the wrong place.
+        var saveFolder = SaveFolderBox.Text.Trim() is { Length: > 0 } typed ? typed : null;
+        if (saveFolder is not null && FolderCheck.Problem(saveFolder) is { } folderProblem)
+        {
+            args.Cancel = true;
+            ErrorBar.Message = folderProblem;
+            ErrorBar.IsOpen = true;
+            return;
+        }
+
         var links = LinksBox.Text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var problems = new List<string>();
         var badLinks = new List<string>();
@@ -45,12 +68,12 @@ public sealed partial class AddDownloadDialog : ContentDialog
 
         foreach (var link in links)
         {
-            try { App.Downloads.AddLink(link, category); }
+            try { App.Downloads.AddLink(link, category, saveFolder); }
             catch (Exception ex) when (ex is ArgumentException or FormatException) { badLinks.Add(link); }
         }
         foreach (var file in _torrentFiles)
         {
-            try { App.Downloads.AddTorrentFile(file, category); }
+            try { App.Downloads.AddTorrentFile(file, category, saveFolder); }
             catch (Exception ex) { problems.Add($"Couldn't read {Path.GetFileName(file)}: {ex.Message}"); }
         }
 

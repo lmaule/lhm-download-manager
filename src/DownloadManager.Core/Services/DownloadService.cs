@@ -49,7 +49,9 @@ public sealed class DownloadService : IAsyncDisposable
     public void Start() => StartQueued();
 
     /// <summary>Adds an http(s) URL or a magnet link.</summary>
-    public DownloadItem AddLink(string link, string? category = null)
+    /// <param name="category">A category chosen by the user, or null to pick one from the file type.</param>
+    /// <param name="saveFolder">A folder chosen by the user, or null to use the category's folder.</param>
+    public DownloadItem AddLink(string link, string? category = null, string? saveFolder = null)
     {
         link = link.Trim();
         DownloadItem item;
@@ -57,11 +59,11 @@ public sealed class DownloadService : IAsyncDisposable
         if (link.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
         {
             var magnet = MagnetLink.Parse(link);     // throws if the link is malformed
-            item = NewItem(DownloadKind.Torrent, link, magnet.Name ?? "Fetching torrent info…", category);
+            item = NewItem(DownloadKind.Torrent, link, magnet.Name ?? "Fetching torrent info…", category, saveFolder);
         }
         else if (Uri.TryCreate(link, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
         {
-            item = NewItem(DownloadKind.Http, link, FileNames.FromUrl(link), category);
+            item = NewItem(DownloadKind.Http, link, FileNames.FromUrl(link), category, saveFolder);
         }
         else
         {
@@ -71,9 +73,9 @@ public sealed class DownloadService : IAsyncDisposable
         return Enqueue(item);
     }
 
-    public DownloadItem AddTorrentFile(string path, string? category = null)
+    public DownloadItem AddTorrentFile(string path, string? category = null, string? saveFolder = null)
     {
-        var item = NewItem(DownloadKind.Torrent, path, Path.GetFileNameWithoutExtension(path), category);
+        var item = NewItem(DownloadKind.Torrent, path, Path.GetFileNameWithoutExtension(path), category, saveFolder);
         item.TorrentFile = _torrents.ImportTorrentFile(path, item.Id);
         return Enqueue(item);
     }
@@ -203,13 +205,15 @@ public sealed class DownloadService : IAsyncDisposable
         await _torrents.DisposeAsync();
     }
 
-    private DownloadItem NewItem(DownloadKind kind, string source, string fileName, string? category) => new()
+    private DownloadItem NewItem(DownloadKind kind, string source, string fileName, string? category, string? saveFolder) => new()
     {
         Kind = kind,
         Source = source,
         FileName = fileName,
         AutoCategory = category is null,
         Category = category ?? "",
+        CustomFolder = !string.IsNullOrWhiteSpace(saveFolder),
+        Folder = saveFolder?.Trim() ?? "",
     };
 
     private DownloadItem Enqueue(DownloadItem item)

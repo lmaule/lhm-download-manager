@@ -90,6 +90,20 @@ public sealed class TorrentDownloadTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_torrent_can_be_saved_to_a_folder_the_user_chose()
+    {
+        await using var app = new TestApp();
+        var chosen = Path.Combine(app.DataFolder, "Torrents I picked");
+
+        var item = app.Service.AddTorrentFile(_torrentFile, saveFolder: chosen);
+        await TestApp.WaitUntilDoneAsync(item, seconds: 120);
+
+        Assert.Equal(DownloadStatus.Completed, item.Status);
+        Assert.Equal(Path.Combine(chosen, "big-buck-bunny.mkv"), item.FilePath);
+        Assert.Equal(_content, await File.ReadAllBytesAsync(item.FilePath));
+    }
+
+    [Fact]
     public async Task A_magnet_link_fetches_the_torrent_info_then_downloads_the_file()
     {
         await using var app = new TestApp();

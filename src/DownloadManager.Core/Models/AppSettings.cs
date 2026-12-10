@@ -40,6 +40,7 @@ public sealed class AppSettings
         if (item.AutoCategory || string.IsNullOrEmpty(item.Category))
             item.Category = CategoryFor(nameForCategory ?? item.FileName);
 
+        if (item.CustomFolder) return;                 // the user chose where this one goes
         item.Folder = UseCategoryFolders ? Path.Combine(DownloadFolder, item.Category) : DownloadFolder;
     }
 }

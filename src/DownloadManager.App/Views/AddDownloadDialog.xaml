@@ -29,6 +29,22 @@
 
         <ComboBox x:Name="CategoryBox" Header="Category" HorizontalAlignment="Stretch" />
 
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <!-- Empty means automatic: the category's folder. The placeholder shows where that is. -->
+            <TextBox x:Name="SaveFolderBox" Header="Save to" />
+            <Button Grid.Column="1" VerticalAlignment="Bottom" Click="OnChooseFolderClick"
+                    AutomationProperties.Name="Choose folder" ToolTipService.ToolTip="Choose folder">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="14" Glyph="&#xE838;" />
+                    <TextBlock Text="Browse…" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
         <InfoBar x:Name="ErrorBar" Severity="Error" IsClosable="False" />
     </StackPanel>
 </ContentDialog>
