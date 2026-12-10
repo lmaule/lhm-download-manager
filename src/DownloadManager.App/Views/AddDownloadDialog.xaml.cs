@@ -12,6 +12,12 @@ public sealed partial class AddDownloadDialog : ContentDialog
     private const string AutoCategory = "Automatic (by file type)";
     private readonly List<string> _torrentFiles = [];
 
+    /// <summary>A .torrent with several files, added once the user has chosen which files they want.</summary>
+    internal sealed record PendingTorrent(string Path, string? Category, string? SaveFolder);
+
+    /// <summary>Multi-file torrents to show the file picker for after this dialog closes (only one dialog can be open at a time).</summary>
+    internal List<PendingTorrent> TorrentsToChoose { get; } = [];
+
     public AddDownloadDialog()
     {
         InitializeComponent();
@@ -73,7 +79,11 @@ public sealed partial class AddDownloadDialog : ContentDialog
         }
         foreach (var file in _torrentFiles)
         {
-            try { App.Downloads.AddTorrentFile(file, category, saveFolder); }
+            try
+            {
+                if (DownloadService.ReadTorrentFiles(file).Count > 1) TorrentsToChoose.Add(new PendingTorrent(file, category, saveFolder));
+                else App.Downloads.AddTorrentFile(file, category, saveFolder);
+            }
             catch (Exception ex) { problems.Add($"Couldn't read {Path.GetFileName(file)}: {ex.Message}"); }
         }
 

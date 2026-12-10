@@ -50,6 +50,14 @@ public sealed partial class DownloadsViewModel : ObservableObject
     [ObservableProperty] private bool _isEmpty;
     [ObservableProperty] private string _searchText;
 
+    /// <summary>A newer release, if the update check found one. Shows the bar at the top of the list.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(UpdateMessage))]
+    private UpdateInfo? _availableUpdate;
+
+    public bool HasUpdate => AvailableUpdate is not null;
+    public string UpdateMessage => AvailableUpdate is { } u ? $"Version {u.Version} is available. You have {Services.Updates.CurrentVersion}." : "";
+
     partial void OnSearchTextChanged(string value) => Refresh();
 
     public void ShowFilter(DownloadFilter filter)
@@ -71,6 +79,21 @@ public sealed partial class DownloadsViewModel : ObservableObject
     [RelayCommand] private void PauseAll() => _service.PauseAll();
     [RelayCommand] private void ResumeAll() => _service.ResumeAll();
     [RelayCommand] private void ClearHistory() => _service.ClearHistory();
+
+    [RelayCommand]
+    private void DownloadUpdate()
+    {
+        if (AvailableUpdate is { } update) Helpers.ShellHelpers.Open(update.PageUrl);
+    }
+
+    [RelayCommand]
+    private void SkipUpdate()
+    {
+        if (AvailableUpdate is null) return;
+        _service.Settings.SkippedVersion = AvailableUpdate.Tag;
+        _service.SaveSettings();
+        AvailableUpdate = null;
+    }
 
     private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -116,6 +139,7 @@ public sealed partial class DownloadsViewModel : ObservableObject
         var today = items.Count(i => i.Status == DownloadStatus.Completed && i.CompletedAt?.Date == DateTime.Today);
 
         Summary = $"{running} active · {queued} queued · {paused} paused · {today} completed today";
-        SpeedText = $"↓ {Format.Bytes(items.Sum(i => i.Speed))}/s";
+        var limit = _service.Settings.SpeedLimitBytesPerSecond;
+        SpeedText = $"↓ {Format.Bytes(items.Sum(i => i.Speed))}/s" + (limit > 0 ? $"  (limited to {Format.Bytes(limit)}/s)" : "");
     }
 }

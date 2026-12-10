@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- **Speed limits.** Turn on an overall limit in Settings, or from the tray icon's **Limit speed** item. It's shared by all downloads, web and torrent together. Give a single download its own limit with right-click › **Speed limit…**. The status bar shows when a limit is on.
+- **Update check.** When the app starts, it checks GitHub for a newer release and shows a bar with **Download** and **Skip this version**. You can turn it off, or check now, in Settings › About.
+- **Copied links.** Turn on Settings › Behaviour › *Offer to download magnet links and file links I copy*. When you copy a magnet link or a link to a file (an .iso, .zip, .mp4…), a notification asks whether to download it. Links to ordinary web pages are ignored.
+- **Choose files in a torrent.** When you add a .torrent with several files, you pick which ones to download first. You can change the choice at any time, even mid-download, with right-click › **Choose files…** (for magnet links, once the file list has arrived). Sizes and progress count only the files you chose.
+
 ## 1.1.0
 
 - **Choose where to save:** the New download dialog has a *Save to* box with **Browse…**. Leave it empty to use the category's folder as before, or pick any folder for that download. This works for web downloads, magnet links and .torrent files, and the app checks the folder before adding anything.

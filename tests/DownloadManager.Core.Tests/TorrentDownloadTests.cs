@@ -1,79 +1,30 @@
-using System.Net;
 using DownloadManager.Core.Models;
+using DownloadManager.Core.Services;
 using DownloadManager.Core.Tests.Support;
 using MonoTorrent;
 using MonoTorrent.Client;
-using MonoTorrent.Connections.TrackerServer;
-using MonoTorrent.TrackerServer;
 
 namespace DownloadManager.Core.Tests;
 
 /// <summary>
-/// Real torrent transfers on this machine: a local tracker and a local seeder,
-/// with the app's torrent engine downloading from them. No internet needed.
+/// Real torrent transfers on this machine: a local tracker and seeder, with the app's
+/// torrent engine downloading from them. No internet needed.
 /// </summary>
 public sealed class TorrentDownloadTests : IAsyncLifetime
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), "dm-torrent-tests", Guid.NewGuid().ToString("N"));
     private readonly byte[] _content = TestServer.RandomBytes(6 * 1024 * 1024 + 123);
-    private TrackerServer _tracker = null!;
-    private ITrackerListener _trackerListener = null!;
-    private ClientEngine _seeder = null!;
-    private TorrentManager _seeding = null!;
+    private LocalSwarm _swarm = null!;
     private Torrent _torrent = null!;
     private string _torrentFile = null!;
-    private string _announceUrl = null!;
+    private TorrentManager _seeding = null!;
 
     public async Task InitializeAsync()
     {
-        var seedFolder = Path.Combine(_folder, "seed");
-        Directory.CreateDirectory(seedFolder);
-        var source = Path.Combine(seedFolder, "big-buck-bunny.mkv");
-        await File.WriteAllBytesAsync(source, _content);
-
-        // 1. A tracker on localhost, so the two clients can find each other.
-        var trackerPort = TestServer.FreePort();
-        _announceUrl = $"http://127.0.0.1:{trackerPort}/announce/";
-        _tracker = new TrackerServer();
-        _trackerListener = TrackerListenerFactory.CreateHttp(IPAddress.Loopback, trackerPort);
-        _tracker.RegisterListener(_trackerListener);
-        _trackerListener.Start();
-
-        // 2. Make a .torrent for the file.
-        var creator = new TorrentCreator { Announces = { new List<string> { _announceUrl } } };
-        var metadata = await creator.CreateAsync(new TorrentFileSource(source));
-        _torrent = Torrent.Load(metadata);
-        _torrentFile = Path.Combine(_folder, "big-buck-bunny.torrent");
-        await File.WriteAllBytesAsync(_torrentFile, metadata.Encode());
-        _tracker.Add(new InfoHashTrackable(_torrent));
-
-        // 3. A seeder that already has the whole file.
-        _seeder = new ClientEngine(new EngineSettingsBuilder
-        {
-            AllowPortForwarding = false,
-            AllowLocalPeerDiscovery = false,
-            DhtEndPoint = null,
-            CacheDirectory = Path.Combine(_folder, "seed-cache"),
-            ListenEndPoints = new() { { "ipv4", new IPEndPoint(IPAddress.Loopback, TestServer.FreePort()) } },
-        }.ToSettings());
-        _seeding = await _seeder.AddAsync(_torrent, seedFolder);
-        await StartSeedingAsync();
+        _swarm = new LocalSwarm();
+        (_torrent, _torrentFile, _seeding) = await _swarm.SeedAsync("big-buck-bunny.mkv", new() { ["big-buck-bunny.mkv"] = _content });
     }
 
-    private async Task StartSeedingAsync()
-    {
-        await _seeding.StartAsync();
-        await TestApp.WaitUntilAsync(() => _seeding.State == TorrentState.Seeding, seconds: 60);
-    }
-
-    public async Task DisposeAsync()
-    {
-        await _seeder.StopAllAsync();
-        _seeder.Dispose();
-        _trackerListener.Stop();
-        _tracker.Dispose();
-        try { Directory.Delete(_folder, recursive: true); } catch (IOException) { }
-    }
+    public async Task DisposeAsync() => await _swarm.DisposeAsync();
 
     [Fact]
     public async Task A_torrent_file_downloads_completely_into_its_category_folder()
@@ -107,7 +58,7 @@ public sealed class TorrentDownloadTests : IAsyncLifetime
     public async Task A_magnet_link_fetches_the_torrent_info_then_downloads_the_file()
     {
         await using var app = new TestApp();
-        var magnet = new MagnetLink(_torrent.InfoHashes.V1OrV2, "big-buck-bunny.mkv", [_announceUrl]).ToV1String();
+        var magnet = new MagnetLink(_torrent.InfoHashes.V1OrV2, "big-buck-bunny.mkv", [_swarm.AnnounceUrl]).ToV1String();
 
         var item = app.Service.AddLink(magnet);
         await TestApp.WaitUntilDoneAsync(item, seconds: 120);
@@ -132,11 +83,78 @@ public sealed class TorrentDownloadTests : IAsyncLifetime
         Assert.Equal(DownloadStatus.Paused, reloaded.Status);
         Assert.Equal(_content.Length, reloaded.TotalBytes);
 
-        await StartSeedingAsync();                                    // the seeder comes back
+        await LocalSwarm.StartSeedingAsync(_seeding);                 // the seeder comes back
         app.Service.Resume(reloaded);
         await TestApp.WaitUntilDoneAsync(reloaded, seconds: 120);
 
         Assert.Equal(DownloadStatus.Completed, reloaded.Status);
         Assert.Equal(_content, await File.ReadAllBytesAsync(reloaded.FilePath));
+    }
+
+    [Fact]
+    public async Task Only_the_chosen_files_of_a_torrent_are_downloaded()
+    {
+        var episodes = new Dictionary<string, byte[]>
+        {
+            ["Episode 1.mkv"] = TestServer.RandomBytes(3 * 1024 * 1024 + 1),
+            ["Episode 2.mkv"] = TestServer.RandomBytes(3 * 1024 * 1024 + 2),
+            ["Extras/poster.jpg"] = TestServer.RandomBytes(200_000),
+        };
+        var (_, torrentFile, _) = await _swarm.SeedAsync("Season 1", episodes);
+        await using var app = new TestApp();
+
+        var files = DownloadManager.Core.Services.DownloadService.ReadTorrentFiles(torrentFile);
+        Assert.Equal(3, files.Count);
+        var skip = files.Where(f => f.Path != "Episode 2.mkv").Select(f => f.Path).ToList();
+
+        var item = app.Service.AddTorrentFile(torrentFile, skippedFiles: skip);
+        await TestApp.WaitUntilDoneAsync(item, seconds: 120);
+
+        Assert.Equal(DownloadStatus.Completed, item.Status);
+        Assert.Equal(episodes["Episode 2.mkv"].Length, item.TotalBytes);      // size counts the chosen file only
+        Assert.Equal(episodes["Episode 2.mkv"], await File.ReadAllBytesAsync(Path.Combine(item.FilePath, "Episode 2.mkv")));
+        Assert.False(File.Exists(Path.Combine(item.FilePath, "Extras", "poster.jpg")));
+    }
+
+    [Fact]
+    public async Task The_file_choice_can_be_changed_after_adding()
+    {
+        var parts = new Dictionary<string, byte[]>
+        {
+            ["a.bin"] = TestServer.RandomBytes(2 * 1024 * 1024 + 3),
+            ["b.bin"] = TestServer.RandomBytes(2 * 1024 * 1024 + 4),
+        };
+        var (_, torrentFile, seeding) = await _swarm.SeedAsync("Pack", parts);
+        await seeding.StopAsync();                                    // hold the download so we can change our mind
+        await using var app = new TestApp();
+
+        var item = app.Service.AddTorrentFile(torrentFile);
+        await TestApp.WaitUntilAsync(() => item.Status == DownloadStatus.Downloading && item.TotalBytes > 0);
+        Assert.Equal(parts.Values.Sum(p => p.Length), item.TotalBytes);
+
+        await app.Service.ChooseTorrentFilesAsync(item, ["b.bin"]);
+        Assert.Equal(parts["a.bin"].Length, item.TotalBytes);
+        await Assert.ThrowsAsync<ArgumentException>(() => app.Service.ChooseTorrentFilesAsync(item, ["a.bin", "b.bin"]));
+
+        await LocalSwarm.StartSeedingAsync(seeding);
+        await TestApp.WaitUntilDoneAsync(item, seconds: 120);
+
+        Assert.Equal(DownloadStatus.Completed, item.Status);
+        Assert.Equal(parts["a.bin"], await File.ReadAllBytesAsync(Path.Combine(item.FilePath, "a.bin")));
+    }
+
+    [Fact]
+    public async Task A_torrent_respects_its_speed_limit()
+    {
+        var (_, torrentFile, _) = await _swarm.SeedAsync("limited.bin", new() { ["limited.bin"] = TestServer.RandomBytes(6 * 1024 * 1024) });
+        await using var app = new TestApp();
+
+        var item = app.Service.AddTorrentFile(torrentFile);
+        app.Service.SetSpeedLimit(item, 1024 * 1024);                 // 6 MB at 1 MB/s → about 6 seconds
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        await TestApp.WaitUntilDoneAsync(item, seconds: 120);
+
+        Assert.Equal(DownloadStatus.Completed, item.Status);
+        Assert.True(clock.Elapsed > TimeSpan.FromSeconds(3), $"took only {clock.Elapsed.TotalSeconds:0.0}s");
     }
 }

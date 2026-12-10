@@ -5,14 +5,15 @@ namespace DownloadManager.App.Services;
 /// <summary>
 /// The icon in the notification area (system tray). The Windows App SDK has no tray API,
 /// so this talks to Windows directly: a hidden message-only window receives the icon's
-/// clicks, and a right-click shows a small menu. Events fire on the UI thread.
+/// clicks, and a right-click shows a small menu. The same window is told when the clipboard
+/// changes (for the "download links I copy" option). Events fire on the UI thread.
 /// </summary>
 public sealed class TrayIcon : IDisposable
 {
     private const int CallbackMessage = 0x8000 + 1;             // WM_APP + 1
     private const string WindowClass = "DownloadManager.TrayIcon";
 
-    private enum Command { Open = 1, ResumeAll, PauseAll, Exit }
+    private enum Command { Open = 1, ResumeAll, PauseAll, LimitSpeed, Exit }
 
     private readonly WndProc _wndProc;                          // kept in a field so it isn't garbage-collected
     private readonly IntPtr _window;
@@ -44,6 +45,7 @@ public sealed class TrayIcon : IDisposable
         // Explorer restarting (e.g. after a crash) removes every tray icon; this message says when to add ours back.
         _taskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
         AddIcon();
+        AddClipboardFormatListener(_window);
     }
 
     public string Tooltip { get; }
@@ -52,6 +54,11 @@ public sealed class TrayIcon : IDisposable
     public event Action? ResumeAllRequested;
     public event Action? PauseAllRequested;
     public event Action? ExitRequested;
+    public event Action? SpeedLimitToggled;
+    public event Action? ClipboardChanged;
+
+    /// <summary>Whether the overall speed limit is on, to tick "Limit speed" in the menu.</summary>
+    public Func<bool> IsSpeedLimited { get; set; } = () => false;
 
     public void Dispose()
     {
@@ -59,6 +66,7 @@ public sealed class TrayIcon : IDisposable
         _disposed = true;
         var data = NewData();
         Shell_NotifyIcon(NIM_DELETE, ref data);
+        RemoveClipboardFormatListener(_window);
         DestroyWindow(_window);
         DestroyIcon(_icon);
     }
@@ -98,6 +106,11 @@ public sealed class TrayIcon : IDisposable
             }
             return IntPtr.Zero;
         }
+        if (message == WM_CLIPBOARDUPDATE)
+        {
+            ClipboardChanged?.Invoke();
+            return IntPtr.Zero;
+        }
         if (message == _taskbarCreatedMessage) AddIcon();
         return DefWindowProc(hwnd, message, wParam, lParam);
     }
@@ -109,6 +122,7 @@ public sealed class TrayIcon : IDisposable
         AppendMenu(menu, MF_SEPARATOR, UIntPtr.Zero, null);
         AppendMenu(menu, MF_STRING, (UIntPtr)Command.ResumeAll, "Resume all");
         AppendMenu(menu, MF_STRING, (UIntPtr)Command.PauseAll, "Pause all");
+        AppendMenu(menu, MF_STRING | (IsSpeedLimited() ? MF_CHECKED : 0), (UIntPtr)Command.LimitSpeed, "Limit speed");
         AppendMenu(menu, MF_SEPARATOR, UIntPtr.Zero, null);
         AppendMenu(menu, MF_STRING, (UIntPtr)Command.Exit, "Exit");
 
@@ -123,6 +137,7 @@ public sealed class TrayIcon : IDisposable
             case Command.Open: OpenRequested?.Invoke(); break;
             case Command.ResumeAll: ResumeAllRequested?.Invoke(); break;
             case Command.PauseAll: PauseAllRequested?.Invoke(); break;
+            case Command.LimitSpeed: SpeedLimitToggled?.Invoke(); break;
             case Command.Exit: ExitRequested?.Invoke(); break;
         }
     }
@@ -132,7 +147,8 @@ public sealed class TrayIcon : IDisposable
     private const uint NIM_ADD = 0, NIM_DELETE = 2;
     private const uint NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4;
     private const uint WM_LBUTTONUP = 0x0202, WM_RBUTTONUP = 0x0205;
-    private const uint MF_STRING = 0, MF_SEPARATOR = 0x800;
+    private const uint MF_STRING = 0, MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
+    private const uint WM_CLIPBOARDUPDATE = 0x031D;
     private const uint TPM_RIGHTBUTTON = 0x2, TPM_NONOTIFY = 0x80, TPM_RETURNCMD = 0x100;
     private static readonly IntPtr HWND_MESSAGE = new(-3);
 
@@ -175,6 +191,8 @@ public sealed class TrayIcon : IDisposable
     [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern IntPtr DefWindowProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterWindowMessage(string name);
+    [DllImport("user32.dll")] private static extern bool AddClipboardFormatListener(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern IntPtr CreatePopupMenu();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool AppendMenu(IntPtr menu, uint flags, UIntPtr id, string? text);
     [DllImport("user32.dll")] private static extern bool DestroyMenu(IntPtr menu);

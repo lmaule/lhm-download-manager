@@ -33,6 +33,13 @@ public sealed partial class MainWindow : Window
         _tray.ResumeAllRequested += App.Downloads.ResumeAll;
         _tray.PauseAllRequested += App.Downloads.PauseAll;
         _tray.ExitRequested += () => _ = ExitAsync();
+        _tray.IsSpeedLimited = () => App.Downloads.Settings.SpeedLimitEnabled;
+        _tray.SpeedLimitToggled += () =>
+        {
+            App.Downloads.Settings.SpeedLimitEnabled = !App.Downloads.Settings.SpeedLimitEnabled;
+            App.Downloads.SaveSettings();
+        };
+        _tray.ClipboardChanged += ClipboardWatcher.OnClipboardChanged;
         ShellIntegration.RefreshIfEnabled();
 
         ApplyTheme(App.Downloads.Settings.Theme);

@@ -58,5 +58,6 @@ public partial class App : Application
         ActivationHandler.Handle(current.GetActivatedEventArgs(), bringToFront: false);
 
         Downloads.Start();
+        Updates.CheckOnStartup();
     }
 }

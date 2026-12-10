@@ -38,11 +38,24 @@
                            Text="More connections help with servers that limit speed per connection. Some servers block too many; 8 is a safe default." />
             </StackPanel>
 
+            <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Speed" />
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <ToggleSwitch x:Name="SpeedLimitSwitch" Header="Limit download speed" />
+                    <NumberBox x:Name="SpeedLimitBox" Header="Maximum (MB/s)" Minimum="0.1" Maximum="10000" SmallChange="0.5" LargeChange="5"
+                               SpinButtonPlacementMode="Inline" Width="200"
+                               IsEnabled="{x:Bind SpeedLimitSwitch.IsOn, Mode=OneWay}" />
+                </StackPanel>
+                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                           Text="Shared by all downloads together. You can also switch it on or off from the tray icon, and give single downloads their own limit from their right-click menu." />
+            </StackPanel>
+
             <StackPanel Spacing="4">
                 <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Behaviour" />
                 <ToggleSwitch x:Name="CloseToTraySwitch" Header="Keep running in the notification area when the window is closed" />
                 <ToggleSwitch x:Name="NotifySwitch" Header="Show a notification when a download finishes or fails" />
                 <ToggleSwitch x:Name="TorrentLinksSwitch" Header="Open magnet links and .torrent files with Download Manager" Toggled="OnTorrentLinksToggled" />
+                <ToggleSwitch x:Name="ClipboardSwitch" Header="Offer to download magnet links and file links I copy" />
                 <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                            Text="Windows may ask you to confirm the first time you open a magnet link. You can also change this in Windows Settings › Apps › Default apps." />
             </StackPanel>
@@ -77,6 +90,13 @@
             <StackPanel Spacing="8">
                 <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="About" />
                 <TextBlock x:Name="VersionText" />
+                <ToggleSwitch x:Name="UpdatesSwitch" Header="Check for updates when the app starts" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button Content="Check now" Click="OnCheckForUpdatesClick" />
+                    <ProgressRing x:Name="UpdateProgress" Width="16" Height="16" IsActive="False" />
+                    <TextBlock x:Name="UpdateResult" VerticalAlignment="Center" />
+                    <HyperlinkButton x:Name="UpdateLink" Content="Download" Visibility="Collapsed" Click="OnDownloadUpdateClick" />
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Content="Open log folder" Click="OnOpenLogFolderClick" />
                     <HyperlinkButton Content="Project on GitHub" NavigateUri="https://github.com/lmaule/lhm-download-manager" />
